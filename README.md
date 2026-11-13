@@ -65,7 +65,8 @@ Q-Flow는 이러한 반복적인 기록 과정을 웹 기반으로 간소화하�
 - `app.py` : Flask 서버, 검사 기록 처리 및 데이터베이스 연동
 - `templates/` : 검사 등록, 조회, 수정, 통계, 보고서 화면
 - `static/` : CSS 등 정적 파일
-- `qflow.db` : SQLite 검사 기록 데이터베이스
+- `qflow.db` : 로컬 실행 시 사용하는 SQLite 데이터베이스
+               (GitHub에는 포함하지 않음)
 - `requirements.txt` : Python 라이브러리 설치 목록
 - `README.md` : 개발 설명 및 실행 안내
 
@@ -76,6 +77,8 @@ Q-Flow는 이러한 반복적인 기록 과정을 웹 기반으로 간소화하�
 - Python 3 설치
 - Q-Flow 개발 폴더 준비
 - 필요한 Python 라이브러리 설치
+- git clone https://github.com/chlwjdrnr1127/Q-Flow.git
+- cd Q-Flow
 
 ### 5.2 OpenAI API 키 설정
 
@@ -166,8 +169,6 @@ AI 답변은 SQLite 검사 기록과 개인 경험 기반 참고 자료를 활�
 실제 작업표준서 및 품질관리 시스템과의 연동은 구현하지 않았습니다.
 
 ### 7.2 2차 개발에서 구현한 AI 기능
-
-Q-Flow 2차 개발에서는 기존 검사 기록 관리 기능에 OpenAI API를 활용한 자연어 질의응답 기능을 추가했습니다.
 
 주요 구현 기능은 다음과 같습니다.
 
