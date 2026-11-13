@@ -1,0 +1,36 @@
+/* Q-Flow 공통 기본 디자인 */
+
+body {
+    font-family: Arial, sans-serif;
+    background-color: #f4f6f9;
+    color: #333;
+}
+
+h1 {
+    color: #1e3a5f;
+}
+
+.quantity-control {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 6px;
+    margin-bottom: 12px;
+}
+
+.quantity-control input[type="number"] {
+    width: 80px;
+    height: 38px;
+    text-align: center;
+    box-sizing: border-box;
+}
+
+.quantity-control button {
+    width: 48px;
+    height: 38px;
+    padding: 0;
+    cursor: pointer;
+    font-weight: bold;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+}

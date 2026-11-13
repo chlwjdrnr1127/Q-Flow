@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>Q-Flow 검사 기록 관리</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='common.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<div style="margin: 15px 0;">
+    <a href="{{ url_for('daily_report') }}">
+        📋 일일 검사 일지 보기
+    </a>
+</div>
+
+<h1>Q-Flow 검사 기록 관리 시스템</h1>
+<h2>검사 기록 입력</h2>
+
+<form method="POST">
+<p>
+    <label for="date">검사 날짜:</label>
+    <input type="date" id="date" name="date" required>
+</p>
+<p>
+<p>
+    <label for="product">제품명:</label>
+    <select name="product" id="product" required>
+    <option value="">제품을 선택하세요</option>
+
+    {% for product in products %}
+    <option value="{{ product }}"
+        {% if selected_product == product %}selected{% endif %}>
+        {{ product }}
+    </option>
+    {% endfor %}
+</select>
+</p>
+
+<p>
+    <label for="shift">근무조:</label>
+    <select name="shift" id="shift" required>
+    <option value="">근무조를 선택하세요</option>
+
+    {% for shift in shifts %}
+    <option value="{{ shift }}"
+        {% if selected_shift == shift %}selected{% endif %}>
+        {{ shift }}
+    </option>
+    {% endfor %}
+</select>
+</p>
+
+<div id="k-extra" style="display:none;">
+    <h3>K제품 추가 기록</h3>
+
+<p>
+    <label for="good_qty">양품 수량:</label>
+    <input type="number" id="good_qty" name="good_qty" min="0">
+</p>
+
+<p>
+    <label for="furnace">로 호기:</label>
+    <select name="furnace" id="furnace">
+            <option value="">선택하세요</option>
+            <option value="3">3호기</option>
+            <option value="4">4호기</option>
+            <option value="5">5호기</option>
+            <option value="6">6호기</option>
+        </select>
+    </p>
+</div>
+
+<p>
+    <label for="rebrazing">재브레이징 수량:</label>
+</p>
+
+<div class="quantity-control">
+    <button type="button" onclick="changeQuantity('rebrazing', -1)">-1</button>
+
+    <input type="number" id="rebrazing" name="rebrazing"
+           min="0" value="0" required>
+
+    <button type="button" onclick="changeQuantity('rebrazing', 1)">+1</button>
+</div>
+
+
+<p>
+    <label for="defect">불량 수량:</label>
+</p>
+
+<div class="quantity-control">
+    <button type="button" onclick="changeQuantity('defect', -1)">-1</button>
+
+    <input type="number" id="defect" name="defect"
+           min="0" value="0" required>
+
+    <button type="button" onclick="changeQuantity('defect', 1)">+1</button>
+</div>
+
+<p>
+    재브레이징·불량 총 발생 건수:
+    <strong><span id="total-count">0</span>건</strong>
+</p>
+<button type="button" onclick="resetQuantities()">
+    수량 초기화
+</button>
+    <button type="submit">작업 종료 및 기록 저장</button>
+</form>
+
+<script>
+function changeQuantity(inputId, amount) {
+    const input = document.getElementById(inputId);
+
+    const currentValue = Number(input.value) || 0;
+    const newValue = Math.max(0, currentValue + amount);
+
+    input.value = newValue;
+
+    localStorage.setItem("qflow_" + inputId, String(newValue));
+
+    updateTotalCount();
+}
+
+function updateTotalCount() {
+    const rebrazing = Number(document.getElementById("rebrazing").value) || 0;
+    const defect = Number(document.getElementById("defect").value) || 0;
+
+    document.getElementById("total-count").textContent = rebrazing + defect;
+}
+
+function resetQuantities() {
+    const confirmed = confirm(
+        "재브레이징과 불량 수량을 모두 0으로 초기화하시겠습니까?"
+    );
+
+    if (!confirmed) {
+        return;
+    }
+
+    document.getElementById("rebrazing").value = 0;
+    document.getElementById("defect").value = 0;
+
+    localStorage.removeItem("qflow_rebrazing");
+    localStorage.removeItem("qflow_defect");
+
+    updateTotalCount();
+}
+document.addEventListener("DOMContentLoaded", function() {
+    ["rebrazing", "defect"].forEach(function(inputId) {
+const savedValue = localStorage.getItem("qflow_" + inputId);
+        const input = document.getElementById(inputId);
+
+        if (input && savedValue !== null) {
+            input.value = savedValue;
+        }
+
+        if (input) {
+            input.addEventListener("input", function() {
+                if (input.value !== "") {
+                    localStorage.setItem("qflow_" + inputId, input.value);
+                }
+
+                updateTotalCount();
+            });
+        }
+    });
+
+    updateTotalCount();
+});
+    const today = new Date();
+const localDate = new Date(today.getTime() - today.getTimezoneOffset() * 60000)
+    .toISOString()
+    .split("T")[0];
+
+const savedDate = localStorage.getItem("qflow_date");
+const dateInput = document.getElementById("date");
+
+dateInput.value = savedDate !== null ? savedDate : localDate;
+document.getElementById("date").addEventListener("change", function() {
+    localStorage.setItem("qflow_date", this.value);
+});
+
+    const productSelect = document.getElementById("product");
+    const kExtra = document.getElementById("k-extra");
+
+    function toggleKExtra() {
+        const product = productSelect.value;
+
+        if (product === "K-유로" || product === "K-슬리브") {
+            kExtra.style.display = "block";
+        } else {
+            kExtra.style.display = "none";
+        }
+    }
+
+    const savedProduct = localStorage.getItem("qflow_product");
+
+if (!productSelect.value && savedProduct) {
+    productSelect.value = savedProduct;
+}
+
+productSelect.addEventListener("change", function() {
+    localStorage.setItem("qflow_product", productSelect.value);
+    toggleKExtra();
+});
+
+toggleKExtra();
+const shiftSelect = document.getElementById("shift");
+const savedShift = localStorage.getItem("qflow_shift");
+
+if (shiftSelect && !shiftSelect.value && savedShift) {
+    shiftSelect.value = savedShift;
+}
+
+if (shiftSelect) {
+    shiftSelect.addEventListener("change", function() {
+        localStorage.setItem("qflow_shift", shiftSelect.value);
+    });
+}
+</script>
+
+<p>
+    <a href="/records" class="menu-link">검사 기록 목록 보기</a>
+    <a href="/dashboard" class="menu-link">검사 통계 대시보드 보기</a>
+</p>
+</body>
+</html>

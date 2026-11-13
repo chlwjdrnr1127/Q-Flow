@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>Q-Flow 검사 통계 대시보드</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='common.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}">
+</head>
+<body>
+    <h1>Q-Flow 검사 통계 대시보드</h1>
+
+    <form method="GET" action="/dashboard">
+        <p>
+            <label>검사 날짜:</label>
+            <input type="date" name="date" value="{{ search_date }}">
+        </p>
+
+        <p>
+            <label>제품명:</label>
+            <input type="text" name="product" value="{{ search_product }}">
+        </p>
+
+        <p>
+            <label>근무조:</label>
+            <select name="shift">
+                <option value="" {% if search_shift == "" %}selected{% endif %}>전체</option>
+                <option value="A조" {% if search_shift == "A조" %}selected{% endif %}>A조</option>
+                <option value="B조" {% if search_shift == "B조" %}selected{% endif %}>B조</option>
+                <option value="C조" {% if search_shift == "C조" %}selected{% endif %}>C조</option>
+            </select>
+        </p>
+
+        <button type="submit">검색</button>
+        <a href="/dashboard">전체 보기</a>
+                    <a href="{{ url_for('download_csv',
+                    date=search_date,
+                    product=search_product,
+                    shift=search_shift) }}"
+   class="csv-download-btn">
+     CSV 다운로드
+                    </a>
+    </form>
+        <h2>제품별 검사 현황</h2>
+        <table border="1">
+            <tr>
+                <th>제품명</th>
+                <th>기록 건수</th>
+                <th>재브레이징 합계</th>
+                <th>불량 합계</th>
+            </tr>
+            {% for row in product_stats %}
+            <tr>
+                <td>{{ row[0] }}</td>
+                <td>{{ row[1] }}</td>
+                <td>{{ row[2] }}</td>
+                <td>{{ row[3] }}</td>
+            </tr>
+            {% endfor %}
+        </table>
+
+        <h2>근무조별 검사 현황</h2>
+        <table border="1">
+            <tr>
+                <th>근무조</th>
+                <th>기록 건수</th>
+                <th>재브레이징 합계</th>
+                <th>불량 합계</th>
+            </tr>
+            {% for row in shift_stats %}
+            <tr>
+                <td>{{ row[0] }}</td>
+                <td>{{ row[1] }}</td>
+                <td>{{ row[2] }}</td>
+                <td>{{ row[3] }}</td>
+            </tr>
+            {% endfor %}
+        </table>
+
+        <h2>날짜별 검사 현황</h2>
+<table border="1">
+    <tr>
+        <th>검사 날짜</th>
+        <th>기록 건수</th>
+        <th>재브레이징 합계</th>
+        <th>불량 합계</th>
+    </tr>
+    {% for row in date_stats %}
+    <tr>
+        <td>{{ row[0] }}</td>
+        <td>{{ row[1] }}</td>
+        <td>{{ row[2] }}</td>
+        <td>{{ row[3] }}</td>
+    </tr>
+    {% endfor %}
+</table>
+<h2>날짜·제품·근무조별 검사 수량 집계</h2>
+
+<table border="1">
+    <tr>
+        <th>검사 날짜</th>
+        <th>제품명</th>
+        <th>근무조</th>
+        <th>기록 건수</th>
+        <th>재브레이징 합계</th>
+        <th>불량 합계</th>
+    </tr>
+
+    {% for row in daily_summary %}
+    <tr>
+        <td>{{ row[0] }}</td>
+        <td>{{ row[1] }}</td>
+        <td>{{ row[2] }}</td>
+        <td>{{ row[3] }}</td>
+        <td>{{ row[4] }}</td>
+        <td>{{ row[5] }}</td>
+    </tr>
+    {% endfor %}
+</table>
+<p>
+    <a href="/records" class="menu-link">검사 기록 목록으로 돌아가기</a>
+    <a href="/" class="menu-link">검사 기록 입력 화면</a>
+</p>
+
+</body>
+</html>

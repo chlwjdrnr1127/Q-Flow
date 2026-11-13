@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>Q-Flow AI 품질관리 도우미</title>
+</head>
+<body>
+    <h1>Q-Flow AI 품질관리 도우미</h1>
+    <p>검사 기록이나 품질관리 관련 질문을 입력하세요.</p>
+
+    <form method="GET">
+        <input type="text"
+               name="question"
+               placeholder="예: 재브레이징이란 무엇인가요?"
+               value="{{ question }}"
+               required>
+        <button type="submit">질문하기</button>
+    </form>
+
+    {% if answer %}
+        <h2>답변</h2>
+        <p>{{ answer }}</p>
+    {% endif %}
+</body>
+</html>

@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>Q-Flow 검사 기록 목록</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='common.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='records.css') }}">
+</head>
+<body>
+    <h1>검사 기록 목록</h1>
+        <form method="GET" action="/records">
+    <p>
+     <label>검사 날짜:</label>
+        <input type="date" name="date" value="{{ search_date }}">
+    </p>
+            <label>제품명:</label>
+        <input type="text" name="product" value="{{ search_product }}">
+    <p>
+
+    </p>
+        <label>근무조:</label>
+        <select name="shift">
+            <option value="" {% if search_shift == "" %}selected{% endif %}>전체</option>
+            <option value="A조" {% if search_shift == "A조" %}selected{% endif %}>A조</option>
+            <option value="B조" {% if search_shift == "B조" %}selected{% endif %}>B조</option>
+            <option value="C조" {% if search_shift == "C조" %}selected{% endif %}>C조</option>
+        </select>
+    </p>
+
+    <button type="submit">검색</button>
+    <a href="/records" class="reset-link">전체 보기</a>
+</form>
+
+<a href="{{ url_for('download_records_csv',
+                    date=search_date or '',
+                    product=search_product or '',
+                    shift=search_shift or '') }}"
+   class="menu-link">
+    검사 기록 CSV 다운로드
+</a>
+
+    <table border="1">
+        <tr>
+            <th>번호</th>
+            <th>검사 날짜</th>
+            <th>제품명</th>
+            <th>근무조</th>
+            <th>재브레이징 수량</th>
+            <th>불량 수량</th>
+            <th>양품 수량</th>
+            <th>로 호기</th>
+            <th>관리</th>
+        </tr>
+
+        {% for row in rows %}
+        <tr>
+            <td>{{ row[0] }}</td>
+            <td>{{ row[1] }}</td>
+            <td>{{ row[2] }}</td>
+            <td>{{ row[3] }}</td>
+            <td>{{ row[4] }}</td>
+            <td>{{ row[5] }}</td>
+            <td>{{ row[6] if row[6] is not none else '-' }}</td>
+<td>{{ row[7] ~ '호기' if row[7] is not none else '-' }}</td>
+            <td>
+  <a href="/edit/{{ row[0] }}" class="edit-link">수정</a>
+    |
+<form method="POST" action="/delete/{{ row[0] }}" style="display:inline;"
+      onsubmit="return confirm('정말 삭제하시겠습니까?');">
+    <button type="submit" style="background-color: #dc3545;">삭제</button>
+</form>
+</td>
+        </tr>
+        {% endfor %}
+    </table>
+
+    {% if not rows %}
+        <p>검색 조건에 해당하는 검사 기록이 없습니다.</p>
+    {% endif %}
+
+<p>
+    <a href="/" class="menu-link">검사 기록 입력으로 돌아가기</a>
+    <a href="/dashboard" class="menu-link">검사 통계 대시보드 보기</a>
+</p>
+</body>
+</html>

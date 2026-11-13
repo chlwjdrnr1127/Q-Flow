@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>Q-Flow 일일 검사 일지</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='common.css') }}">
+<style>
+    table th,
+    table td {
+        border: 1px solid #cccccc;
+        padding: 12px;
+        font-size: 15px;
+    }
+
+    table th {
+        background-color: #e8eef5;
+        font-weight: bold;
+    }
+
+    table tbody tr:hover {
+        background-color: #f5f8fc;
+    }
+    .daily-summary {
+    display: flex;
+    gap: 20px;
+    margin-top: 20px;
+}
+
+.summary-card {
+    flex: 1;
+    padding: 20px;
+    background-color: #e8eef5;
+    border: 1px solid #cccccc;
+    border-radius: 8px;
+    text-align: center;
+}
+
+.summary-card h3 {
+    margin-top: 0;
+    font-size: 16px;
+}
+
+.summary-card p {
+    font-size: 24px;
+    font-weight: bold;
+    margin-bottom: 0;
+}
+@media (max-width: 768px) {
+    .daily-summary {
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .summary-card {
+        padding: 16px;
+    }
+
+    table th,
+    table td {
+        padding: 8px;
+        font-size: 13px;
+    }
+}
+    @media print {
+    a,
+    button,
+    form {
+        display: none !important;
+    }
+}
+    .report-date {
+    font-size: 15px;
+    font-weight: bold;
+    color: #333333;
+    margin-bottom: 15px;
+}
+
+@media print {
+    .report-date {
+        display: block !important;
+        font-size: 14px;
+        margin-bottom: 20px;
+    }
+}
+    @media print {
+    .daily-summary {
+        display: flex !important;
+        flex-direction: row !important;
+        gap: 10px;
+        margin-top: 15px;
+    }
+
+    .summary-card {
+        flex: 1;
+        padding: 12px;
+        break-inside: avoid;
+    }
+
+    table {
+        margin-top: 10px !important;
+    }
+
+    table th,
+    table td {
+        padding: 8px;
+        font-size: 12px;
+    }
+}
+    @media print {
+        h1 {
+            text-align: center;
+            font-size: 24px;
+            margin-bottom: 20px;
+        }
+
+        .report-date {
+            text-align: right;
+            margin-bottom: 15px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        table th {
+            background-color: #e8eef5 !important;
+            font-weight: bold;
+        }
+
+        table th,
+        table td {
+            border: 1px solid #999999;
+            padding: 10px;
+            text-align: center;
+        }
+    }
+    @media screen {
+    table {
+        width: 100%;
+        font-size: 15px;
+    }
+
+    table th,
+    table td {
+        padding: 12px;
+    }
+}   .furnace-table th,
+.furnace-table td {
+    text-align: center;
+}
+</style>
+</head>
+<body>
+<h1>Q-Flow 일일 검사 일지</h1>
+<p class="report-date">
+    검사 일자: {{ selected_date }}<br>
+    출력 기준일: {{ print_date }}
+</p>
+<p>
+    <a href="{{ url_for('home') }}">
+        ← 메인 화면으로 돌아가기
+    </a>
+</p>
+<button type="button" onclick="window.print()">
+    🖨️ 일일 검사 일지 인쇄
+</button>
+<form method="GET" action="{{ url_for('daily_report') }}">
+    <label for="date">검사 날짜:</label>
+
+    <input
+        type="date"
+        id="date"
+        name="date"
+        value="{{ selected_date }}"
+        required
+    >
+
+    <button type="submit">조회</button>
+</form>
+
+    <table style="
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 20px;
+    text-align: center;
+">
+        <thead>
+            <tr>
+                <th>제품명</th>
+                <th>근무조</th>
+                <th>등록 횟수</th>
+                <th>재브레이징</th>
+                <th>불량</th>
+                <th>양품 수량</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for record in records %}
+            {% if not records %}
+<tr>
+    <td colspan="6" style="text-align: center;">
+        해당 날짜의 검사 기록이 없습니다.
+    </td>
+</tr>
+    {% endif %}
+            <tr>
+                <td>{{ record[0] }}</td>
+                <td>{{ record[1] }}</td>
+                <td>{{ record[2] }}</td>
+                <td>{{ record[3] }}</td>
+                <td>{{ record[4] }}</td>
+                <td>
+    {% if record[5] is not none %}
+        {{ record[5] }}
+    {% else %}
+        -
+    {% endif %}
+</td>
+            </tr>
+            {% endfor %}
+        {% if records %}
+<tr style="font-weight: bold; background-color: #eeeeee;">
+    <td colspan="2">전체 합계</td>
+    <td>{{ records | sum(attribute=2) }}</td>
+    <td>{{ records | sum(attribute=3) }}</td>
+    <td>{{ records | sum(attribute=4) }}</td>
+<td>
+    {% set good_values = records | map(attribute=5) | reject("none") | list %}
+    {% if good_values %}
+        {{ good_values | sum }}
+    {% else %}
+        -
+    {% endif %}
+</td>
+</tr>
+{% else %}
+<tr>
+    <td colspan="6" style="text-align: center; padding: 20px;">
+        해당 날짜에 등록된 검사 기록이 없습니다.
+    </td>
+</tr>
+{% endif %}
+        </tbody>
+    </table>
+
+{% if furnace_records %}
+<h2>로 호기별 상세 집계</h2>
+
+<table class="furnace-table">
+    <thead>
+        <tr>
+            <th>제품명</th>
+            <th>근무조</th>
+            <th>로 호기</th>
+            <th>등록 횟수</th>
+            <th>양품 수량</th>
+        </tr>
+    </thead>
+
+    <tbody>
+        {% for record in furnace_records %}
+        <tr>
+            <td>{{ record[0] }}</td>
+            <td>{{ record[1] }}</td>
+            <td>{{ record[2] }}호기</td>
+            <td>{{ record[3] }}</td>
+            <td>
+                {% if record[4] is not none %}
+                    {{ record[4] }}
+                {% else %}
+                    -
+                {% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endif %}
+
+<h2>일일 검사 집계</h2>
+
+<div class="daily-summary">
+    <div class="summary-card">
+        <h3>총 등록 횟수</h3>
+        <p>{{ records | sum(attribute=2) }}회</p>
+    </div>
+
+    <div class="summary-card">
+        <h3>총 재브레이징</h3>
+        <p>{{ records | sum(attribute=3) }}건</p>
+    </div>
+
+    <div class="summary-card">
+        <h3>총 불량</h3>
+        <p>{{ records | sum(attribute=4) }}건</p>
+    </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>Q-Flow 검사 기록 수정</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='common.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='edit.css') }}">
+</head>
+<body>
+        <h1>검사 기록 수정</h1>
+
+        <p>기록 번호: {{ row[0] }}</p>
+        <p>검사 날짜: {{ row[1] }}</p>
+        <p>제품명: {{ row[2] }}</p>
+        <p>근무조: {{ row[3] }}</p>
+<form method="POST">
+<p>
+    재브레이징 수량:
+    <input type="number" name="rebrazing" value="{{ row[4] }}" min="0" required>
+</p>
+
+<p>
+    불량 수량:
+    <input type="number" name="defect" value="{{ row[5] }}" min="0" required>
+</p>
+
+{% if row[2] in ("K-유로", "K-슬리브") %}
+<p>
+    양품 수량:
+    <input type="number" name="good_qty" value="{{ row[6] }}" min="0" required>
+</p>
+
+<p>
+    로 호기:
+    <select name="furnace" required>
+        {% for number in ("3", "4", "5", "6") %}
+        <option value="{{ number }}" {% if row[7] == number %}selected{% endif %}>
+            {{ number }}호기
+        </option>
+        {% endfor %}
+    </select>
+</p>
+{% endif %}
+
+     <button type="submit">수정 내용 저장</button>
+</form>
+
+<p>
+    <a href="/records" class="menu-link">목록으로 돌아가기</a>
+</p>
+
+</body>
+</html>

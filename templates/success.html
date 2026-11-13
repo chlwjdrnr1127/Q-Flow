@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>검사 기록 접수 완료 | Q-Flow</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='common.css') }}">
+    <style>
+        .success-container {
+            max-width: 650px;
+            margin: 50px auto;
+            padding: 30px;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 3px 12px rgba(0, 0, 0, 0.08);
+        }
+
+        .success-title {
+            color: #17365d;
+            text-align: center;
+        }
+
+        .success-message {
+            text-align: center;
+            color: #25804a;
+            font-weight: bold;
+            margin-bottom: 25px;
+        }
+
+        .success-info p {
+            padding: 10px 0;
+            border-bottom: 1px solid #eee;
+        }
+
+        .success-buttons {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-top: 25px;
+        }
+
+        .success-buttons a {
+            display: inline-block;
+            padding: 12px 16px;
+            background: #17365d;
+            color: white;
+            border-radius: 6px;
+            text-decoration: none;
+        }
+
+        .success-buttons a:hover {
+            background: #28578c;
+        }
+    </style>
+</head>
+<body>
+    <div class="success-container">
+        <h1 class="success-title">Q-Flow 검사 기록 관리 시스템</h1>
+        <p class="success-message">✓ 검사 기록이 정상적으로 등록되었습니다.</p>
+{% if existing_count > 0 %}
+<div class="duplicate-notice">
+    <p>
+        ※ 동일한 날짜·제품명·근무조의 기존 검사 기록이
+        {{ existing_count }}건 있습니다.
+    </p>
+    <p>
+        이번 검사 기록은 정상적으로 추가 저장되었습니다.
+    </p>
+</div>
+{% endif %}
+        <div class="success-info">
+            <p><strong>검사 날짜:</strong> {{ date }}</p>
+            <p><strong>제품명:</strong> {{ product }}</p>
+            <p><strong>근무조:</strong> {{ shift }}</p>
+            <p><strong>재브레이징 수량:</strong> {{ rebrazing }}</p>
+            <p><strong>불량 수량:</strong> {{ defect }}</p>
+
+            {% if product in ("K-유로", "K-슬리브") %}
+            <p><strong>양품 수량:</strong> {{ good_qty }}</p>
+            <p><strong>로 호기:</strong> {{ furnace }}호기</p>
+            {% endif %}
+        </div>
+
+        <div class="success-buttons">
+            <a href="{{ url_for('home', product=product, shift=shift) }}">
+                같은 조건으로 계속 입력
+            </a>
+            <a href="{{ url_for('records') }}">
+                검사 기록 목록 보기
+            </a>
+            <a href="{{ url_for('dashboard') }}">
+                검사 통계 대시보드 보기
+            </a>
+        </div>
+    </div>
+<script>
+    localStorage.removeItem("qflow_rebrazing");
+    localStorage.removeItem("qflow_defect");
+    localStorage.removeItem("qflow_date");
+    localStorage.removeItem("qflow_product");
+    localStorage.removeItem("qflow_shift");
+</script>
+</body>
+</html>
