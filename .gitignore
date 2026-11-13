@@ -31,3 +31,4 @@ add_k_columns.py
 check_db.py
 update_db.py
 /python
+.venv_test/
