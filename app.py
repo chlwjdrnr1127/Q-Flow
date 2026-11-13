@@ -751,7 +751,10 @@ def ai_chat():
 
         knowledge = search_knowledge(question)
         date_matches = re.findall(r"(?<!\d)\d{4}-\d{2}-\d{2}(?!\d)", question)
-        date_match = re.search(r"(?<!\d)\d{4}-\d{2}-\d{2}(?!\d)", question)
+        date_match = re.search(
+            r"(?<!\d)(\d{4})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일(?!\d)|(?<!\d)\d{4}-\d{2}-\d{2}(?!\d)",
+            question
+        )
 
         if len(date_matches) >= 2:
             start_date = date_matches[0]
@@ -771,8 +774,14 @@ def ai_chat():
                 inspection_summary = "질문에 입력된 날짜가 올바르지 않습니다."
 
         elif date_match:
-            selected_date = date_match.group()
-
+            if date_match.group(1):
+                selected_date = (
+                    f"{int(date_match.group(1)):04d}-"
+                    f"{int(date_match.group(2)):02d}-"
+                    f"{int(date_match.group(3)):02d}"
+                )
+            else:
+                selected_date = date_match.group()
             try:
                 date_type.fromisoformat(selected_date)
                 matched_product = next(
