@@ -1,4 +1,4 @@
-from flask import Flask, request, render_template_string, render_template, url_for
+from flask import request, render_template, url_for
 from flask import redirect, Response
 from datetime import date, date as date_type
 from pathlib import Path
@@ -8,8 +8,11 @@ import io
 import os
 import re
 from openai import OpenAI
+from app.models import data
+from app import main
 
-app = Flask(__name__)
+app = main.app
+
 ALLOWED_PRODUCTS = (
     "감마2 350bar",
     "감마2 350bar SULEV",
@@ -21,31 +24,8 @@ ALLOWED_PRODUCTS = (
     "K-유로",
     "K-슬리브"
 )
-ALLOWED_SHIFTS = ("A조", "B조", "C조")
 
-def get_db():
-    db_path = Path(__file__).resolve().parent / "qflow.db"
-    conn = sqlite3.connect(db_path)
-    return conn
-
-def init_db():
-    conn = get_db()
-
-    conn.execute("""
-        CREATE TABLE IF NOT EXISTS inspections (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            date TEXT,
-            product TEXT,
-            shift TEXT,
-            rebrazing INTEGER DEFAULT 0,
-            defect INTEGER DEFAULT 0,
-            good_qty INTEGER,
-            furnace TEXT
-        )
-    """)
-
-    conn.commit()
-    conn.close()
+ALLOWED_SHIFTS = ("A조", "B조", "C조") #튜플
 
 @app.route("/", methods=["GET", "POST"])
 def home():
@@ -83,17 +63,13 @@ def home():
             good_qty = None
             furnace = None
 
-        conn = get_db()
+        conn = data.get_db()
         existing_count = conn.execute(
-            """SELECT COUNT(*)
-               FROM inspections
-               WHERE date = ? AND product = ? AND shift = ?""",
+            data.curl1,
             (date, product, shift)
         ).fetchone()[0]
         cursor = conn.execute(
-            """INSERT INTO inspections
-            (date, product, shift, rebrazing, defect, good_qty, furnace)
-            VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            data.curl2,
             (date, product, shift, rebrazing, defect, good_qty, furnace)
         )
         record_id = cursor.lastrowid
@@ -121,11 +97,11 @@ def home():
 def success(record_id):
     existing_count = request.args.get("existing_count", default=0, type=int)
 
-    conn = get_db()
+    conn = data.get_db()
     conn.row_factory = sqlite3.Row
 
     row = conn.execute(
-        "SELECT * FROM inspections WHERE id = ?",
+        data.curl3,
         (record_id,)
     ).fetchone()
     conn.close()
@@ -151,13 +127,14 @@ def records():
     search_product = request.args.get("product", "").strip()
     search_shift = request.args.get("shift", "")
 
-    conn = get_db()
+    conn = data.get_db()
 
-    sql = "SELECT * FROM inspections WHERE 1=1"
+    sql = data.curl4 #"SELECT * FROM inspections WHERE 1=1"
     params = []
 
     if search_date:
-        sql += " AND date = ?"
+        sql += " AND date = ?" # sql ="SELECT * FROM inspections WHERE 1=1 AND date = ?"
+        #쿼리 문자열을 연산해서 쿼리를 원하는 용도로 바꿔서 사용한다
         params.append(search_date)
 
     if search_product:
@@ -179,7 +156,7 @@ def records():
 
 @app.route("/edit/<int:record_id>", methods=["GET", "POST"])
 def edit_record(record_id):
-    conn = get_db()
+    conn = data.get_db()
 
     if request.method == "POST":
         rebrazing = request.form.get("rebrazing", type=int)
@@ -218,10 +195,7 @@ def edit_record(record_id):
             furnace = None
 
         cursor = conn.execute(
-            """UPDATE inspections
-            SET rebrazing = ?, defect = ?,
-                good_qty = ?, furnace = ?
-            WHERE id = ?""",
+            data.curl5,
             (rebrazing, defect, good_qty, furnace, record_id)
         )
 
@@ -235,7 +209,7 @@ def edit_record(record_id):
         return redirect("/records")
 
     row = conn.execute(
-        "SELECT * FROM inspections WHERE id = ?",
+        data.curl6,
         (record_id,)
     ).fetchone()
     conn.close()
@@ -247,10 +221,10 @@ def edit_record(record_id):
 
 @app.route("/delete/<int:record_id>", methods=["POST"])
 def delete_record(record_id):
-    conn = get_db()
+    conn = data.get_db()
 
     cursor = conn.execute(
-        "DELETE FROM inspections WHERE id = ?",
+        data.curl7,
         (record_id,)
     )
 
@@ -269,48 +243,15 @@ def dashboard():
     search_product = request.args.get("product", "").strip()
     search_shift = request.args.get("shift", "")
 
-    conn = get_db()
+    conn = data.get_db()
 
-    product_stats = conn.execute("""
-            SELECT product,
-                   COUNT(*) AS record_count,
-                   SUM(rebrazing) AS total_rebrazing,
-                   SUM(defect) AS total_defect
-            FROM inspections
-            GROUP BY product
-            ORDER BY product
-        """).fetchall()
+    product_stats = conn.execute(data.curl8).fetchall()
 
-    shift_stats = conn.execute("""
-            SELECT shift,
-                   COUNT(*) AS record_count,
-                   SUM(rebrazing) AS total_rebrazing,
-                   SUM(defect) AS total_defect
-            FROM inspections
-            GROUP BY shift
-            ORDER BY shift
-        """).fetchall()
+    shift_stats = conn.execute(data.curl9).fetchall()
 
-    date_stats = conn.execute("""
-        SELECT date,
-               COUNT(*) AS record_count,
-               SUM(rebrazing) AS total_rebrazing,
-               SUM(defect) AS total_defect
-        FROM inspections
-        GROUP BY date
-        ORDER BY date DESC
-    """).fetchall()
+    date_stats = conn.execute(data.curl10).fetchall()
 
-    summary_sql = """
-        SELECT date,
-               product,
-               shift,
-               COUNT(*) AS record_count,
-               SUM(rebrazing) AS total_rebrazing,
-               SUM(defect) AS total_defect
-        FROM inspections
-        WHERE 1=1
-    """
+    summary_sql = data.curl11
 
     summary_params = []
 
@@ -366,19 +307,9 @@ def download_csv():
         "불량 합계"
     ])
 
-    conn = get_db()
+    conn = data.get_db()
 
-    summary_sql = """
-        SELECT
-            date,
-            product,
-            shift,
-            COUNT(*) AS record_count,
-            SUM(rebrazing) AS total_rebrazing,
-            SUM(defect) AS total_defect
-        FROM inspections
-        WHERE 1=1
-    """
+    summary_sql = data.curl12
 
     summary_params = []
 
@@ -429,14 +360,9 @@ def download_records_csv():
     search_product = request.args.get("product", "").strip()
     search_shift = request.args.get("shift", "")
 
-    conn = get_db()
+    conn = data.get_db()
 
-    sql = """
-        SELECT date, product, shift,
-               rebrazing, defect, good_qty, furnace
-        FROM inspections
-        WHERE 1=1
-    """
+    sql = data.curl13 
 
     params = []
 
@@ -497,40 +423,15 @@ def daily_report():
     except ValueError:
         selected_date = date.today().isoformat()
 
-    conn = get_db()
+    conn = data.get_db()
 
     records = conn.execute(
-        """
-        SELECT
-            product,
-            shift,
-            COUNT(*) AS record_count,
-            SUM(rebrazing) AS total_rebrazing,
-            SUM(defect) AS total_defect,
-            SUM(good_qty) AS total_good_qty
-        FROM inspections
-        WHERE date = ?
-        GROUP BY product, shift
-        ORDER BY product, shift
-        """,
+        data.curl14,
         (selected_date,)
     ).fetchall()
 
     furnace_records = conn.execute(
-        """
-        SELECT
-            product,
-            shift,
-            furnace,
-            COUNT(*) AS record_count,
-            SUM(good_qty) AS total_good_qty
-        FROM inspections
-        WHERE date = ?
-          AND furnace IS NOT NULL
-          AND TRIM(furnace) != ''
-        GROUP BY product, shift, furnace
-        ORDER BY product, shift, furnace
-        """,
+        data.curl15,
         (selected_date,)
     ).fetchall()
 
@@ -572,22 +473,11 @@ def ai_chat():
         return ""
 
     def get_date_trend_summary(start_date, end_date):
-        conn = get_db()
+        conn = data.get_db()
         conn.row_factory = sqlite3.Row
 
         try:
-            rows = conn.execute(
-                """
-                SELECT
-                    date,
-                    COUNT(*) AS record_count,
-                    COALESCE(SUM(rebrazing), 0) AS total_rebrazing,
-                    COALESCE(SUM(defect), 0) AS total_defect
-                FROM inspections
-                WHERE date BETWEEN ? AND ?
-                GROUP BY date
-                ORDER BY date
-                """,
+            rows = conn.execute(data.curl16,
                 (start_date, end_date)
             ).fetchall()
         finally:
@@ -610,19 +500,11 @@ def ai_chat():
 
 
     def get_product_shift_summary(selected_date, product, shift):
-        conn = get_db()
+        conn = data.get_db()
         conn.row_factory = sqlite3.Row
 
         try:
-            row = conn.execute(
-                """
-                SELECT
-                    COUNT(*) AS record_count,
-                    COALESCE(SUM(rebrazing), 0) AS total_rebrazing,
-                    COALESCE(SUM(defect), 0) AS total_defect
-                FROM inspections
-                WHERE date = ? AND product = ? AND shift = ?
-                """,
+            row = conn.execute(data.curl17,
                 (selected_date, product, shift)
             ).fetchone()
         finally:
@@ -639,22 +521,11 @@ def ai_chat():
         )
 
     def get_shift_inspection_summary(selected_date):
-        conn = get_db()
+        conn = data.get_db()
         conn.row_factory = sqlite3.Row
 
         try:
-            rows = conn.execute(
-                """
-                SELECT
-                    shift,
-                    COUNT(*) AS record_count,
-                    COALESCE(SUM(rebrazing), 0) AS total_rebrazing,
-                    COALESCE(SUM(defect), 0) AS total_defect
-                FROM inspections
-                WHERE date = ?
-                GROUP BY shift
-                ORDER BY shift
-                """,
+            rows = conn.execute(data.curl18,
                 (selected_date,)
             ).fetchall()
         finally:
@@ -676,21 +547,11 @@ def ai_chat():
         return "\n".join(lines)
 
     def get_daily_inspection_summary(selected_date):
-        conn = get_db()
+        conn = data.get_db()
         conn.row_factory = sqlite3.Row
 
         try:
-            rows = conn.execute(
-                """
-                SELECT product,
-                       COUNT(*) AS record_count,
-                       COALESCE(SUM(rebrazing), 0) AS total_rebrazing,
-                       COALESCE(SUM(defect), 0) AS total_defect
-                FROM inspections
-                WHERE date = ?
-                GROUP BY product
-                ORDER BY product
-                """,
+            rows = conn.execute(data.curl19,
                 (selected_date,)
             ).fetchall()
         finally:
@@ -712,22 +573,11 @@ def ai_chat():
         return "\n".join(lines)
 
     def get_inspection_summary():
-        conn = get_db()
+        conn = data.get_db()
         conn.row_factory = sqlite3.Row
 
         try:
-            rows = conn.execute(
-                """
-                SELECT
-                    product,
-                    COUNT(*) AS record_count,
-                    COALESCE(SUM(rebrazing), 0) AS total_rebrazing,
-                    COALESCE(SUM(defect), 0) AS total_defect
-                FROM inspections
-                GROUP BY product
-                ORDER BY product
-                """
-            ).fetchall()
+            rows = conn.execute(data.curl20).fetchall()
         finally:
             conn.close()
 
@@ -849,7 +699,7 @@ def ai_chat():
         if "오늘" in question and "재브레이징" in question:
             today = date_type.today().isoformat()
 
-            conn = get_db()
+            conn = data.get_db()
             result = conn.execute(
                 """
                 SELECT COALESCE(SUM(rebrazing), 0)
@@ -866,7 +716,7 @@ def ai_chat():
         elif "오늘" in question and "불량" in question:
             today = date_type.today().isoformat()
 
-            conn = get_db()
+            conn = data.get_db()
             result = conn.execute(
                 """
                 SELECT COALESCE(SUM(defect), 0)
@@ -895,7 +745,3 @@ def ai_chat():
         question=question,
         answer=answer
     )
-
-if __name__ == "__main__":
-    init_db()
-    app.run(debug=False, port=5001)

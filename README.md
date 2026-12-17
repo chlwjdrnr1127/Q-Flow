@@ -77,7 +77,11 @@ Q-Flow는 이러한 반복적인 기록 과정을 웹 기반으로 간소화하�
 - Python 3 설치
 - Q-Flow 개발 폴더 준비
 - 필요한 Python 라이브러리 설치
-- git clone https://github.com/chlwjdrnr1127/Q-Flow.git
+
+```bash
+git clone https://github.com/chlwjdrnr1127/Q-Flow.git
+```
+
 - cd Q-Flow
 
 ### 5.2 OpenAI API 키 설정

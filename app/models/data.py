@@ -1,0 +1,191 @@
+import sqlite3 #DB 관련 함수 모음
+from pathlib import Path #경로 관련된 파이썬 기본 라이브러리
+
+def get_db(): #DB 연결 함수
+    db_path = Path(__file__).resolve().parent / "qflow.db" #DB의 경로
+    conn = sqlite3.connect(db_path) #이게 DB를 연결해주는 함수 conn이 DB랑 연결되었다
+    return conn
+
+def init_db():
+    conn = get_db() #DB가 연결됨 sqlite3.connect(db_path)
+
+    conn.execute("""
+                    CREATE TABLE IF NOT EXISTS inspections (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        date TEXT,
+                        product TEXT,
+                        shift TEXT,
+                        rebrazing INTEGER DEFAULT 0,
+                        defect INTEGER DEFAULT 0,
+                        good_qty INTEGER,
+                        furnace TEXT
+                    )
+                """) #DB쿼리 sql 문을 날리는데 DB가 없으면 
+
+    conn.commit() #저장 
+    conn.close() #DB닫음
+
+curl1 = """SELECT COUNT(*)
+            FROM inspections
+            WHERE date = ? AND product = ? AND shift = ?"""
+
+curl2 = """INSERT INTO inspections
+            (date, product, shift, rebrazing, defect, good_qty, furnace)
+            VALUES (?, ?, ?, ?, ?, ?, ?)"""
+
+curl3 = "SELECT * FROM inspections WHERE id = ?"
+
+curl4 = "SELECT * FROM inspections WHERE 1=1"
+
+curl5 = """UPDATE inspections
+            SET rebrazing = ?, defect = ?,
+                good_qty = ?, furnace = ?
+            WHERE id = ?"""
+
+curl6 = "SELECT * FROM inspections WHERE id = ?"
+
+curl7 = "DELETE FROM inspections WHERE id = ?"
+
+curl8 = """
+            SELECT product,
+                   COUNT(*) AS record_count,
+                   SUM(rebrazing) AS total_rebrazing,
+                   SUM(defect) AS total_defect
+            FROM inspections
+            GROUP BY product
+            ORDER BY product
+        """
+
+curl9 = """
+            SELECT shift,
+                   COUNT(*) AS record_count,
+                   SUM(rebrazing) AS total_rebrazing,
+                   SUM(defect) AS total_defect
+            FROM inspections
+            GROUP BY shift
+            ORDER BY shift
+        """
+
+curl10 = """
+            SELECT date,
+                COUNT(*) AS record_count,
+                SUM(rebrazing) AS total_rebrazing,
+                SUM(defect) AS total_defect
+            FROM inspections
+            GROUP BY date
+            ORDER BY date DESC
+        """
+
+curl11 = """
+            SELECT date,
+                product,
+                shift,
+                COUNT(*) AS record_count,
+                SUM(rebrazing) AS total_rebrazing,
+                SUM(defect) AS total_defect
+            FROM inspections
+            WHERE 1=1
+        """
+
+curl12 = """
+            SELECT
+                date,
+                product,
+                shift,
+                COUNT(*) AS record_count,
+                SUM(rebrazing) AS total_rebrazing,
+                SUM(defect) AS total_defect
+            FROM inspections
+            WHERE 1=1
+        """
+
+curl13 ="""
+            SELECT date, product, shift,
+                rebrazing, defect, good_qty, furnace
+            FROM inspections
+            WHERE 1=1
+        """
+
+curl14 ="""
+        SELECT
+            product,
+            shift,
+            COUNT(*) AS record_count,
+            SUM(rebrazing) AS total_rebrazing,
+            SUM(defect) AS total_defect,
+            SUM(good_qty) AS total_good_qty
+        FROM inspections
+        WHERE date = ?
+        GROUP BY product, shift
+        ORDER BY product, shift
+        """
+
+curl15 ="""
+        SELECT
+            product,
+            shift,
+            furnace,
+            COUNT(*) AS record_count,
+            SUM(good_qty) AS total_good_qty
+        FROM inspections
+        WHERE date = ?
+          AND furnace IS NOT NULL
+          AND TRIM(furnace) != ''
+        GROUP BY product, shift, furnace
+        ORDER BY product, shift, furnace
+        """
+
+curl16 ="""
+        SELECT
+            date,
+            COUNT(*) AS record_count,
+            COALESCE(SUM(rebrazing), 0) AS total_rebrazing,
+            COALESCE(SUM(defect), 0) AS total_defect
+        FROM inspections
+        WHERE date BETWEEN ? AND ?
+        GROUP BY date
+        ORDER BY date
+        """
+
+curl17 ="""
+        SELECT
+            COUNT(*) AS record_count,
+            COALESCE(SUM(rebrazing), 0) AS total_rebrazing,
+            COALESCE(SUM(defect), 0) AS total_defect
+        FROM inspections
+        WHERE date = ? AND product = ? AND shift = ?
+        """
+
+curl18 ="""
+        SELECT
+            shift,
+            COUNT(*) AS record_count,
+            COALESCE(SUM(rebrazing), 0) AS total_rebrazing,
+            COALESCE(SUM(defect), 0) AS total_defect
+        FROM inspections
+        WHERE date = ?
+        GROUP BY shift
+        ORDER BY shift
+        """
+
+curl19 ="""
+        SELECT product,
+                COUNT(*) AS record_count,
+                COALESCE(SUM(rebrazing), 0) AS total_rebrazing,
+                COALESCE(SUM(defect), 0) AS total_defect
+        FROM inspections
+        WHERE date = ?
+        GROUP BY product
+        ORDER BY product
+        """
+
+curl20 ="""
+        SELECT
+            product,
+            COUNT(*) AS record_count,
+            COALESCE(SUM(rebrazing), 0) AS total_rebrazing,
+            COALESCE(SUM(defect), 0) AS total_defect
+        FROM inspections
+        GROUP BY product
+        ORDER BY product
+        """
