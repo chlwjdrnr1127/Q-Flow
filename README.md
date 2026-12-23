@@ -101,10 +101,10 @@ python -m pip install -r requirements.txt
 
 ### 5.4 Flask 서버 실행
 
-`app.py`가 있는 폴더에서 다음 명령어를 실행합니다.
+app 폴더에 있는 `main.py` 를 실행
 
 ```bash
-python app.py
+python app/main.py
 ```
 
 ### 5.5 웹 브라우저 접속

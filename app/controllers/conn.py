@@ -9,7 +9,7 @@ import os
 import re
 from openai import OpenAI
 from models import data
-from app_instance import app
+from app_instance import app  #flask 객체
 
 ALLOWED_PRODUCTS = (
     "감마2 350bar",
@@ -25,33 +25,33 @@ ALLOWED_PRODUCTS = (
 
 ALLOWED_SHIFTS = ("A조", "B조", "C조") #튜플
 
-@app.route("/", methods=["GET", "POST"])
+@app.route("/", methods=["GET", "POST"]) #라우터가 여기 다 모여 있음 여기서 웹주소 지정
 def home():
-    if request.method == "POST":
-        date = request.form.get("date")
-        product = request.form.get("product")
-        shift = request.form.get("shift")
+    if request.method == "POST": #
+        date = request.form.get("date") #날짜 관련 변수
+        product = request.form.get("product") #제품 
+        shift = request.form.get("shift") #근무조
 
         if not date or not product:
-            return "검사 날짜와 제품명을 입력해 주세요.", 400
+            return "검사 날짜와 제품명을 입력해 주세요.", 400  
         try:
             date_type.fromisoformat(date)
         except ValueError:
             return "올바른 검사 날짜를 입력해 주세요.", 400
 
-        if product not in ALLOWED_PRODUCTS:
+        if product not in ALLOWED_PRODUCTS: #안정화를 위해 있는 코드 근데 ui 상 이 조건을 탈리가 없는데
             return "등록되지 않은 제품명입니다.", 400
 
         if shift not in ALLOWED_SHIFTS:
             return "근무조를 A조, B조, C조 중에서 선택해 주세요.", 400
 
         rebrazing = request.form.get("rebrazing", type=int)
-        defect = request.form.get("defect", type=int)
+        defect = request.form.get("defect", type=int) #flask 함수라 뭐하는 애인지 찿아볼것
 
         if rebrazing is None or defect is None or rebrazing < 0 or defect < 0:
             return "재브레이징과 불량 수량은 0 이상의 정수로 입력해 주세요.", 400
 
-        good_qty = request.form.get("good_qty", type=int)
+        good_qty = request.form.get("good_qty", type=int) #특정 제품을 고를 때 활성화됨
         furnace = request.form.get("furnace")
 
         if product in ("K-유로", "K-슬리브"):
@@ -76,8 +76,8 @@ def home():
 
         return redirect(
             url_for(
-                "success",
-                record_id=record_id,
+                "success", #여기서 success 페이지로 넘어가고 
+                record_id=record_id, #success 페이지의 record_id가 정의되고 
                 existing_count=existing_count
             )
         )
@@ -91,7 +91,8 @@ def home():
                            products=ALLOWED_PRODUCTS,
                            shifts=ALLOWED_SHIFTS
     )
-@app.route("/success/<int:record_id>")
+
+@app.route("/success/<int:record_id>") #
 def success(record_id):
     existing_count = request.args.get("existing_count", default=0, type=int)
 
