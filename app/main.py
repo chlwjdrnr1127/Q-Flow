@@ -1,10 +1,9 @@
-from flask import Flask
-from app.models import data
+from models import data
+from controllers import conn
+from app_instance import app
 
 
 
-app = Flask(__name__)
-
-if __name__ == "__main__":
+if __name__ == "__main__": #모든 코드 분석은 main
     data.init_db()
     app.run(debug=False, port=5001)

@@ -56,7 +56,7 @@ Q-Flow는 이러한 반복적인 기록 과정을 웹 기반으로 간소화하�
 | 데이터베이스 | SQLite |
 | 화면 구성 | HTML, CSS, JavaScript |
 | 템플릿 엔진 | Jinja2 |
-| 개발 도구 | PyCharm |
+| 개발 도구 | vscode |
 | 실행 환경 | 로컬 웹 서버 (127.0.0.1:5001) |
 | AI 기능 | OpenAI API (gpt-4.1-mini) |
 

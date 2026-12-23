@@ -8,10 +8,8 @@ import io
 import os
 import re
 from openai import OpenAI
-from app.models import data
-from app import main
-
-app = main.app
+from models import data
+from app_instance import app
 
 ALLOWED_PRODUCTS = (
     "감마2 350bar",
