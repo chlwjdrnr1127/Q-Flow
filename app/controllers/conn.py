@@ -51,25 +51,36 @@ def home():
         if rebrazing is None or defect is None or rebrazing < 0 or defect < 0:
             return "재브레이징과 불량 수량은 0 이상의 정수로 입력해 주세요.", 400
 
-        good_qty = request.form.get("good_qty", type=int) #특정 제품을 고를 때 활성화됨
+        # K제품에 필요한 양품 수량과 로 호기를 폼에서 가져온다.
+        good_qty = request.form.get("good_qty", type=int)
         furnace = request.form.get("furnace")
 
+        # K제품은 양품 수량과 GDI 브레이징 로 호기(3~6)를 검증한다.
         if product in ("K-유로", "K-슬리브"):
             if good_qty is None or good_qty < 0 or furnace not in ("3", "4", "5", "6"):
                 return "K제품은 양품 수량과 로 호기를 올바르게 입력해 주세요.", 400
         else:
+            # K제품이 아니면 두 값을 저장 대상에서 제외한다.
             good_qty = None
             furnace = None
 
+        # data.py의 get_db()를 호출해 DB 연결 객체를 가져온다.
         conn = data.get_db()
+
+        # 같은 날짜, 제품, 근무조로 이미 등록된 검사 기록의 개수를 조회한다.
+        # 조회 결과는 등록 후 기존 기록 안내에 활용된다.
         existing_count = conn.execute(
             data.curl1,
             (date, product, shift)
         ).fetchone()[0]
+
+        # data.py의 curl2를 실행해 검사 기록 추가
         cursor = conn.execute(
             data.curl2,
             (date, product, shift, rebrazing, defect, good_qty, furnace)
         )
+
+        # INSERT로 생성된 기록 ID를 가져오고 변경사항을 확정한다.
         record_id = cursor.lastrowid
         conn.commit()
         conn.close()
@@ -92,22 +103,28 @@ def home():
                            shifts=ALLOWED_SHIFTS
     )
 
+# URL 경로의 record_id를 정수로 받아 성공 페이지 요청을 처리한다.
 @app.route("/success/<int:record_id>") #
 def success(record_id):
+    # URL 쿼리에서 기존 기록 개수를 가져온다.
     existing_count = request.args.get("existing_count", default=0, type=int)
 
+    # DB에 연결하고 조회 결과를 컬럼명으로도 접근할 수 있게 설정한다.
     conn = data.get_db()
     conn.row_factory = sqlite3.Row
 
+    # 전달받은 record_id에 해당하는 검사 기록 한 행을 조회한다.
     row = conn.execute(
         data.curl3,
         (record_id,)
     ).fetchone()
     conn.close()
 
+    # 해당 ID의 검사 기록이 없으면 404 응답을 반환한다.
     if row is None:
         return "해당 검사 기록을 찾을 수 없습니다.", 404
 
+    # 조회한 검사 기록과 기존 기록 개수를 success.html에 전달해 성공 화면을 생성한다.
     return render_template(
         "success.html",
         date=row["date"],

@@ -25,14 +25,17 @@ def init_db():
     conn.commit() #저장 
     conn.close() #DB닫음
 
+# 동일한 날짜, 제품, 근무조의 기존 검사 기록 개수를 조회하는 SQL
 curl1 = """SELECT COUNT(*)
             FROM inspections
             WHERE date = ? AND product = ? AND shift = ?"""
 
+# 검증된 검사 데이터를 inspections 테이블에 새 행으로 추가하는 SQL
 curl2 = """INSERT INTO inspections
             (date, product, shift, rebrazing, defect, good_qty, furnace)
             VALUES (?, ?, ?, ?, ?, ?, ?)"""
 
+# 전달받은 기록 ID와 일치하는 검사 기록을 조회하는 SQL
 curl3 = "SELECT * FROM inspections WHERE id = ?"
 
 curl4 = "SELECT * FROM inspections WHERE 1=1"
