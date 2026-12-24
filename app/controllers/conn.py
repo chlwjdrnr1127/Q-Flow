@@ -137,93 +137,115 @@ def success(record_id):
         existing_count = existing_count
     )
 
+
+# 검사 기록 목록 조회 및 검색 요청을 처리한다.
 @app.route("/records")
 def records():
+
+    # URL의 검색 조건에서 날짜, 제품명, 근무조를 가져온다.
     search_date = request.args.get("date")
     search_product = request.args.get("product", "").strip()
     search_shift = request.args.get("shift", "")
 
     conn = data.get_db()
 
+    # data.py에 정의된 기본 조회 SQL과 검색 조건을 담을 리스트 준비
     sql = data.curl4 #"SELECT * FROM inspections WHERE 1=1"
     params = []
 
+    # 날짜를 입력했다면 해당 날짜와 일치하는 기록만 조회
     if search_date:
         sql += " AND date = ?" # sql ="SELECT * FROM inspections WHERE 1=1 AND date = ?"
         #쿼리 문자열을 연산해서 쿼리를 원하는 용도로 바꿔서 사용한다
         params.append(search_date)
 
+    # 제품명을 입력했다면 해당 문자열을 포함하는 제품 검색
     if search_product:
         sql += " AND product LIKE ?"
         params.append("%" + search_product + "%")
 
+    # 근무조를 입력했다면 해당 근무조의 기록만 조회
     if search_shift:
         sql += " AND shift = ?"
         params.append(search_shift)
 
+    # 완성된 SQL과 검색 조건을 실행해 검사 기록 전체 가져오기
     rows = conn.execute(sql, params).fetchall()
     conn.close()
 
+    # 조회 결과와 검색 조건을 records.html애 전달
     return render_template("records.html", rows=rows,
      search_date=search_date,
      search_product=search_product,
      search_shift=search_shift
 )
 
+# 기록 ID를 받아 수정 화면(GET)과 수정 요청(POST)을 처리한다.
 @app.route("/edit/<int:record_id>", methods=["GET", "POST"])
 def edit_record(record_id):
     conn = data.get_db()
 
+    # POST 요청이면 사용자가 수정한 검사 수량과 로 호기를 가져온다.
     if request.method == "POST":
         rebrazing = request.form.get("rebrazing", type=int)
         defect = request.form.get("defect", type=int)
-
         good_qty = request.form.get("good_qty", type=int)
         furnace = request.form.get("furnace")
 
+        # 재브레이징과 불량 수량은 0 이상의 정수만 허용한다.
         if rebrazing is None or defect is None or rebrazing < 0 or defect < 0:
             conn.close()
             return "수량은 0 이상의 정수로 입력해 주세요.", 400
 
+        # 양품 수량이 입력된 경우 음수는 허용되지 않는다.
         if good_qty is not None and good_qty < 0:
             conn.close()
             return "양품 수량은 0 이상의 정수로 입력해 주세요.", 400
 
+        # 로 호기가 입력된 경우 3~6호기만 허용한다.
         if furnace is not None and furnace not in ("3", "4", "5", "6"):
             conn.close()
             return "로 호기는 3~6호기 중에서 선택해 주세요.", 400
 
+        # 해당 ID의 제품명을 조회해 K제품인지 확인한다.
         product_row = conn.execute(
             "SELECT product FROM inspections WHERE id = ?",
             (record_id,)
         ).fetchone()
 
+        # 수정할 기록이 없다면 404 응답을 반환한다.
         if product_row is None:
             conn.close()
             return "해당 검사 기록이 없습니다.", 404
 
+        # K제품은 양품 수량과 3~6호기 입력이 필수다.
         if product_row[0] in ("K-유로", "K-슬리브"):
             if good_qty is None or furnace not in ("3", "4", "5", "6"):
                 conn.close()
                 return "K제품은 양품 수량과 로 호기를 반드시 입력해 주세요.", 400
         else:
+            # K제품이 아니면 양품 수량과 로 호기를 저장하지 않는다.
             good_qty = None
             furnace = None
 
+        # 검증한 값으로 해당 검사 기록의 수량과 로 호기를 수정한다.
         cursor = conn.execute(
             data.curl5,
             (rebrazing, defect, good_qty, furnace, record_id)
         )
 
+        # 수정 대상 행이 없다면 404 응답을 반환한다.
         if cursor.rowcount == 0:
             conn.close()
             return "해당 검사 기록이 없습니다.", 404
 
+        # DB 변경사항을 확정하고 검사 목록으로 이동한다.
         conn.commit()
         conn.close()
 
         return redirect("/records")
 
+    # GET 요청에서는 기존 기록을 조회해 수정 화면에 전달한다.
     row = conn.execute(
         data.curl6,
         (record_id,)
@@ -235,65 +257,85 @@ def edit_record(record_id):
 
     return render_template("edit.html", row=row)
 
+# 검사 기록 ID를 받아 해당 기록을 삭제한다. POST 요청만 허용한다.
 @app.route("/delete/<int:record_id>", methods=["POST"])
 def delete_record(record_id):
+    # 데이터베이스 연결
     conn = data.get_db()
 
+    # 전달받은 ID에 해당하는 검사 기록 삭제 SQL 실행
     cursor = conn.execute(
         data.curl7,
         (record_id,)
     )
 
+    # 삭제된 기록이 없으면 404 오류 반환
     if cursor.rowcount == 0:
         conn.close()
         return "해당 검사 기록이 없습니다.", 404
 
+    # 삭제 내용을 DB에 확정하고 연결 종료
     conn.commit()
     conn.close()
 
+    # 삭제 후 검사 기록 목록으로 이동
     return redirect("/records")
 
+# 검사 기록을 제품, 근무조, 날짜별로 집계해 대시보드에 제공한다.
 @app.route("/dashboard")
 def dashboard():
+    # URL에서 대시보드 검색 조건 가져오기
     search_date = request.args.get("date", "")
     search_product = request.args.get("product", "").strip()
     search_shift = request.args.get("shift", "")
 
+    # 데이터베이스 연결
     conn = data.get_db()
 
+    # 제품별 통계 조회
     product_stats = conn.execute(data.curl8).fetchall()
 
+    # 근무조별 통계 조회
     shift_stats = conn.execute(data.curl9).fetchall()
 
+
+    # 날짜별 통계 조회
     date_stats = conn.execute(data.curl10).fetchall()
 
+    # 조건별 요약 통계 SQL과 검색값 리스트 준비
     summary_sql = data.curl11
-
     summary_params = []
 
+    # 날짜 조건 추가
     if search_date:
         summary_sql += " AND date = ?"
         summary_params.append(search_date)
 
+    # 제품명 포함 검색 조건 추가
     if search_product:
             summary_sql += " AND product LIKE ?"
             summary_params.append("%" + search_product + "%")
 
+    # 근무조 조건 추가
     if search_shift:
             summary_sql += " AND shift = ?"
             summary_params.append(search_shift)
 
+    # 날짜, 제품, 근무조별로 묶고 최신 날짜부터 정렬
     summary_sql += """
         GROUP BY date, product, shift
         ORDER BY date DESC, product, shift
     """
 
+    # 검색 조건을 적용한 요약 통계 조회
     daily_summary = conn.execute(
         summary_sql, summary_params
     ).fetchall()
 
+    # 데이터베이스 연결 종료
     conn.close()
 
+    # 조회한 통계 결과와 검색 조건을 대시보드 HTML에 전달한다.
     return render_template(
         "dashboard.html",
         product_stats=product_stats,
@@ -305,15 +347,18 @@ def dashboard():
         search_shift=search_shift
     )
 
+# 검색 조건에 맞는 요약 통계를 CSV 파일로 다운로드한다.
 @app.route("/download_csv")
 def download_csv():
     search_date = request.args.get("date", "")
     search_product = request.args.get("product", "").strip()
     search_shift = request.args.get("shift", "")
 
+    # 메모리에서 CSV 데이터를 만들고 작성 도구를 준비한다.
     output = io.StringIO()
     writer = csv.writer(output)
 
+    # CSV 파일의 첫 번째 줄에 컬럼 제목을 작성한다.
     writer.writerow([
         "검사 날짜",
         "제품명",
@@ -325,8 +370,8 @@ def download_csv():
 
     conn = data.get_db()
 
+    # 검색 조건을 적용해 요약 통계 조회 SQL을 구성한다.
     summary_sql = data.curl12
-
     summary_params = []
 
     if search_date:
@@ -350,6 +395,7 @@ def download_csv():
 
     conn.close()
 
+    # SQL 조회 결과를 CSV의 각 행에 작성한다.
     for row in rows:
         writer.writerow([
             row[0],
@@ -360,8 +406,10 @@ def download_csv():
             row[5]
         ])
 
+    # UTF-8 BOM을 추가해 엑셀에서 한글이 깨지는 문제를 줄인다.
     csv_data = "\ufeff" + output.getvalue()
 
+    # 작성한 CSV 데이터를 다운로드 응답으로 전달한다.
     return Response(
         csv_data,
         mimetype="text/csv; charset=utf-8",
@@ -370,6 +418,7 @@ def download_csv():
         }
     )
 
+# 검색 조건에 맞는 개별 검사 기록을 CSV 파일로 다운로드한다.
 @app.route("/download_records_csv")
 def download_records_csv():
     search_date = request.args.get("date", "")
@@ -378,8 +427,8 @@ def download_records_csv():
 
     conn = data.get_db()
 
+    # 개별 기록 조회 SQL과 검색값 리스트를 준비한다.
     sql = data.curl13 
-
     params = []
 
     if search_date:
@@ -394,6 +443,7 @@ def download_records_csv():
         sql += " AND shift = ?"
         params.append(search_shift)
 
+    # 날짜 내림차순, 같은 날짜에서는 최신 ID순으로 정렬한다.
     sql += " ORDER BY date DESC, id DESC"
 
     rows = conn.execute(sql, params).fetchall()
@@ -413,6 +463,7 @@ def download_records_csv():
         "로 호기"
     ])
 
+    # 조회된 기록을 CSV에 작성하고 NULL 값은 빈칸으로 처리한다.
     for row in rows:
         writer.writerow([
             value if value is not None else ""
@@ -421,6 +472,7 @@ def download_records_csv():
 
     csv_data = "\ufeff" + output.getvalue()
 
+    # CSV 데이터를 다운로드 응답으로 반환한다.
     return Response(
         csv_data,
         mimetype="text/csv; charset=utf-8",
@@ -430,10 +482,13 @@ def download_records_csv():
         }
     )
 
+# 선택한 날짜의 검사 기록과 호기별 기록을 일보 화면에 표시한다.
 @app.route("/daily-report")
 def daily_report():
+    # 날짜가 지정되지 않았다면 오늘 날짜를 사용한다.
     selected_date = request.args.get("date") or date.today().isoformat()
 
+    # 날짜 형식을 확인하고 잘못된 날짜라면 오늘 날짜로 변경한다.
     try:
         date.fromisoformat(selected_date)
     except ValueError:
@@ -441,11 +496,13 @@ def daily_report():
 
     conn = data.get_db()
 
+    # 선택한 날짜의 검사 기록을 조회한다.
     records = conn.execute(
         data.curl14,
         (selected_date,)
     ).fetchall()
 
+    # 선택한 날짜의 호기별 검사 기록을 조회한다.
     furnace_records = conn.execute(
         data.curl15,
         (selected_date,)
@@ -453,6 +510,7 @@ def daily_report():
 
     conn.close()
 
+    # 조회한 기록과 출력 날짜를 일보 HTML에 전달한다.
     return render_template(
         "daily_report.html",
         selected_date=selected_date,
