@@ -11,6 +11,7 @@ from openai import OpenAI
 from models import data
 from app_instance import app  #flask 객체
 
+# 검사 기록 등록에 허용되는 데품명과 근무조 목록
 ALLOWED_PRODUCTS = (
     "감마2 350bar",
     "감마2 350bar SULEV",
@@ -23,8 +24,9 @@ ALLOWED_PRODUCTS = (
     "K-슬리브"
 )
 
-ALLOWED_SHIFTS = ("A조", "B조", "C조") #튜플
+ALLOWED_SHIFTS = ("A조", "B조", "C조") # 허용 근무조 목록(튜플)
 
+# GET 요청은 등록 화면 표시,  POST 요청은 입력값 검증 후 DB에 검사 기록 저장
 @app.route("/", methods=["GET", "POST"]) #라우터가 여기 다 모여 있음 여기서 웹주소 지정
 def home():
     if request.method == "POST": #
@@ -39,14 +41,16 @@ def home():
         except ValueError:
             return "올바른 검사 날짜를 입력해 주세요.", 400
 
-        if product not in ALLOWED_PRODUCTS: #안정화를 위해 있는 코드 근데 ui 상 이 조건을 탈리가 없는데
+        # 화면에서 선택한 값이라도 서버에서 허용 제품인지 다시 검증한다.
+        if product not in ALLOWED_PRODUCTS:
             return "등록되지 않은 제품명입니다.", 400
 
         if shift not in ALLOWED_SHIFTS:
             return "근무조를 A조, B조, C조 중에서 선택해 주세요.", 400
 
+        # 폼에서 수량을 가져와 정수 변환을 시도한다. 변환할 수 없으면 None을 반환한다.
         rebrazing = request.form.get("rebrazing", type=int)
-        defect = request.form.get("defect", type=int) #flask 함수라 뭐하는 애인지 찿아볼것
+        defect = request.form.get("defect", type=int) # HTML 폼에서 불량 수량을 가져와 정수로 변환한다. 변환 실패 시 None 반환
 
         if rebrazing is None or defect is None or rebrazing < 0 or defect < 0:
             return "재브레이징과 불량 수량은 0 이상의 정수로 입력해 주세요.", 400
@@ -519,11 +523,14 @@ def daily_report():
         furnace_records=furnace_records
     )
 
+# AI 채팅 화면에서 사용자의 질문을 받아 처리한다.
 @app.route("/ai-chat")
 def ai_chat():
+    # URL에서 질문을 가져오고 답변 변수를 초기화한다.
     question = request.args.get("question", "").strip()
     answer = ""
 
+    # 질문에 브레이징 관련 키워드가 있으면 현장 지식 파일의 내용을 가져온다.
     def search_knowledge(question):
         guide_path = (
                 Path(__file__).resolve().parent
@@ -546,6 +553,7 @@ def ai_chat():
 
         return ""
 
+    # 지정한 날짜 범위의 검사 기록을 날짜별로 집계한다.
     def get_date_trend_summary(start_date, end_date):
         conn = data.get_db()
         conn.row_factory = sqlite3.Row
@@ -560,6 +568,7 @@ def ai_chat():
         if not rows:
             return f"{start_date}부터 {end_date}까지 등록된 검사 기록이 없습니다."
 
+        # 조회 결과를 날짜별 설명 문장으로 변환한다.
         lines = [f"[{start_date} ~ {end_date} 날짜별 검사 기록]"]
 
         for row in rows:
@@ -572,7 +581,7 @@ def ai_chat():
 
         return "\n".join(lines)
 
-
+    # # 특정 날짜·제품·근무조의 검사 기록을 요약해 문자열로 반환한다.
     def get_product_shift_summary(selected_date, product, shift):
         conn = data.get_db()
         conn.row_factory = sqlite3.Row
@@ -594,6 +603,7 @@ def ai_chat():
             f"불량: {row['total_defect']}건"
         )
 
+    # 특정 날짜의 근무조별 검사 기록을 집계하고 요약 문장으로 반환한다.
     def get_shift_inspection_summary(selected_date):
         conn = data.get_db()
         conn.row_factory = sqlite3.Row
@@ -620,6 +630,7 @@ def ai_chat():
 
         return "\n".join(lines)
 
+    # 특정 날짜의 제품별 검사 기록을 집계하고 요약 문장으로 반환한다.
     def get_daily_inspection_summary(selected_date):
         conn = data.get_db()
         conn.row_factory = sqlite3.Row
@@ -646,6 +657,7 @@ def ai_chat():
 
         return "\n".join(lines)
 
+    # 전체 기간의 제품별 검사 기록을 집계하고 요약 문장으로 반환한다.
     def get_inspection_summary():
         conn = data.get_db()
         conn.row_factory = sqlite3.Row
@@ -670,9 +682,12 @@ def ai_chat():
 
         return "\n".join(lines)
 
+    # 사용자 질문을 분석하고 검사 통계와 현장 지식을 결합해 AI 답변을 준비한다.
     def ask_llm(question):
+        # OpenAI API 호출에 사용할 클라이언트를 생성한다.
         client = OpenAI(api_key=os.environ["OPENAI_API_KEY"])
 
+        # 질문에서 현장 지식을 찾고 날짜 형식을 분석한다.
         knowledge = search_knowledge(question)
         date_matches = re.findall(r"(?<!\d)\d{4}-\d{2}-\d{2}(?!\d)", question)
         date_match = re.search(
@@ -680,6 +695,7 @@ def ai_chat():
             question
         )
 
+        # 질문에 날짜가 두 개 이상 있으면 날짜 범위 통계를 조회한다.
         if len(date_matches) >= 2:
             start_date = date_matches[0]
             end_date = date_matches[1]
@@ -697,6 +713,7 @@ def ai_chat():
             except ValueError:
                 inspection_summary = "질문에 입력된 날짜가 올바르지 않습니다."
 
+        # 날짜가 하나라면 제품명과 근무조를 찾아 적절한 통계를 조회한다.
         elif date_match:
             if date_match.group(1):
                 selected_date = (
@@ -704,6 +721,7 @@ def ai_chat():
                     f"{int(date_match.group(2)):02d}-"
                     f"{int(date_match.group(3)):02d}"
                 )
+            # 질문에 날짜가 없으면 전체 기간의 제품별 통계를 조회한다.
             else:
                 selected_date = date_match.group()
             try:
@@ -732,8 +750,10 @@ def ai_chat():
         else:
             inspection_summary = get_inspection_summary()
 
+        # 현장 참고 지식과 실제 검사 통계를 하나의 문자열로 결합한다.
         knowledge = f"{knowledge}\n\n{inspection_summary}"
 
+        # AI가 참고 자료를 근거로 답변하도록 프롬프트를 구성한다.
         if knowledge:
             prompt = (
                 f"다음은 Q-Flow의 검사 참고 자료입니다.\n\n"
@@ -747,6 +767,7 @@ def ai_chat():
         else:
             prompt = question
 
+        # 검사 통계와 현장 지식을 포함한 질문을 OpenAI API에 전달한다.
         response = client.responses.create(
             model="gpt-4.1-mini",
             instructions=(
@@ -766,10 +787,13 @@ def ai_chat():
             input=prompt,
             max_output_tokens=400
         )
-
+        
+        # AI가 생성한 답변 텍스트를 호출한 곳으로 반환한다.
         return response.output_text
 
+    # 질문이 입력된 경우 내용에 따라 직접 DB 조회 또는 AI 호출을 수행한다.
     if question:
+        # 오늘 재브레이징 수량을 묻는 질문은 DB에서 직접 합계를 계산한다.
         if "오늘" in question and "재브레이징" in question:
             today = date_type.today().isoformat()
 
@@ -787,6 +811,7 @@ def ai_chat():
             total = result[0]
             answer = f"{today} 기준 재브레이징 수량은 총 {total}건입니다."
 
+        # 오늘 불량 수량을 묻는 질문도 DB에서 직접 합계를 계산한다.
         elif "오늘" in question and "불량" in question:
             today = date_type.today().isoformat()
 
@@ -804,6 +829,7 @@ def ai_chat():
             total = result[0]
             answer = f"{today} 기준 불량 수량은 총 {total}건입니다."
 
+        # 그 외 질문은 AI 함수로 처리하고 오류 발생 시 안내 문구를 표시한다.
         else:
             try:
                 answer = ask_llm(question)
@@ -814,6 +840,7 @@ def ai_chat():
                 app.logger.exception("LLM 호출 실패")
                 answer = "AI 답변을 가져오지 못했습니다. API 설정과 연결 상태를 확인해 주세요."
 
+    # 사용자 질문과 최종 답변을 AI 채팅 화면에 전달한다.
     return render_template(
         "ai_chat.html",
         question=question,
